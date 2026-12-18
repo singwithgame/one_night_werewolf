@@ -1,5 +1,6 @@
-import { ref, get, update } from 'firebase/database';
+import { ref, update } from 'firebase/database';
 import { db } from '../lib/firebase';
+import { appendPublicLog } from '../lib/gameMeta';
 
 export type Role = 
   | 'WEREWOLF' | 'MINION' | 'MASON' | 'SEER' | 'ROBBER' 
@@ -51,4 +52,5 @@ export const startGame = async (roomId: string, players: any[], deck: Role[]) =>
   updates[`rooms/${roomId}/info/phase`] = 'NIGHT';
 
   await update(ref(db), updates);
+  await appendPublicLog(roomId, `게임이 시작되었습니다. 밤 페이즈에 진입합니다. (참가자 ${players.length}명)`, 'PHASE');
 };

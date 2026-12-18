@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ref, onValue, update, get } from 'firebase/database';
 import { db, getLocalUid } from '../lib/firebase';
 import { useGameStore } from '../store/gameStore';
+import { appendPublicLog } from '../lib/gameMeta';
 
 export default function NightResultPage() {
   const { roomId, isHost, setPhase } = useGameStore();
@@ -222,7 +223,11 @@ export default function NightResultPage() {
 
       {isHost && (
         <button 
-          onClick={() => update(ref(db, `rooms/${roomId}/info`), { phase: 'DAY', dayStartTime: Date.now() })}
+          onClick={async () => {
+            if (!roomId) return;
+            await update(ref(db, `rooms/${roomId}/info`), { phase: 'DAY', dayStartTime: Date.now() });
+            await appendPublicLog(roomId, '아침이 밝았습니다! 낮 토론이 시작됩니다.', 'PHASE');
+          }}
           className={`px-8 py-4 rounded-full font-bold shadow-md transition-all mt-4 w-full max-w-xs mx-auto block ${
             readyCount === totalCount && totalCount > 0
               ? 'bg-success text-success-foreground text-lg animate-pulse hover:scale-105 active:scale-95'

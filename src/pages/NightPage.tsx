@@ -3,6 +3,7 @@ import { ref, onValue, update } from 'firebase/database';
 import { db, getLocalUid } from '../lib/firebase';
 import { useGameStore } from '../store/gameStore';
 import type { Role } from '../services/gameService';
+import { appendPublicLog } from '../lib/gameMeta';
 
 export default function NightPage() {
   const { roomId, isHost, setPhase } = useGameStore();
@@ -114,6 +115,7 @@ export default function NightPage() {
     if (!roomId || !isHost) return;
     // 호스트가 밤을 종료하면 해설(결과) 페이즈로 이동
     await update(ref(db, `rooms/${roomId}/info`), { phase: 'NIGHT_RESULT' });
+    await appendPublicLog(roomId, '밤 행동이 종료되었습니다. 결과 확인 단계로 이동합니다.', 'PHASE');
   };
 
   const roleNameMap: Record<string, string> = {

@@ -13,6 +13,23 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+
+  /* 16:9 Landscape Public Board Stage (zero-scroll viewport fit) */
+  .board-viewport {
+    inline-size: 100dvw;
+    block-size: 100dvh;
+    display: grid;
+    place-items: center;
+    overflow: clip;
+  }
+
+  .board-stage {
+    inline-size: min(100dvw, calc(100dvh * 16 / 9));
+    block-size: min(100dvh, calc(100dvw * 9 / 16));
+    aspect-ratio: 16 / 9;
+    container: board / size;
+    overflow: clip;
+  }
 }
 
 @layer base {

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { ref, onValue, update } from 'firebase/database';
+import { ref, onValue, update, get } from 'firebase/database';
 import { db } from '../lib/firebase';
 import { useGameStore } from '../store/gameStore';
+import { appendPublicLog } from '../lib/gameMeta';
 
 export default function EndPage() {
   const { roomId, isHost, setPhase } = useGameStore();
@@ -109,6 +110,16 @@ export default function EndPage() {
   const handleReturnToLobby = async () => {
     if (!roomId || !isHost) return;
     
+    let nextRound = 2;
+    try {
+      const roundSnap = await get(ref(db, `rooms/${roomId}/info/round`));
+      if (roundSnap.exists() && typeof roundSnap.val() === 'number') {
+        nextRound = roundSnap.val() + 1;
+      }
+    } catch {
+      nextRound = 2;
+    }
+
     // 상태 초기화
     const updates: any = {};
     Object.keys(players).forEach(uid => {
@@ -116,8 +127,10 @@ export default function EndPage() {
     });
     updates[`rooms/${roomId}/game`] = null; // 게임 데이터 삭제
     updates[`rooms/${roomId}/info/phase`] = 'SETUP';
+    updates[`rooms/${roomId}/info/round`] = nextRound;
     
     await update(ref(db), updates);
+    await appendPublicLog(roomId, `Round ${nextRound} 준비를 위해 대기실로 돌아왔습니다.`, 'INFO');
   };
 
   return (

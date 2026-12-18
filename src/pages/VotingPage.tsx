@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { ref, onValue, update } from 'firebase/database';
 import { db, getLocalUid } from '../lib/firebase';
 import { useGameStore } from '../store/gameStore';
+import { appendPublicLog } from '../lib/gameMeta';
 
 export default function VotingPage() {
   const { roomId, isHost, setPhase } = useGameStore();
@@ -66,6 +67,7 @@ export default function VotingPage() {
       console.error("히스토리 저장 실패:", e);
     }
     await update(ref(db, `rooms/${roomId}/info`), { phase: 'END' });
+    await appendPublicLog(roomId, '투표가 집행되었습니다. 게임 결과를 공개합니다!', 'RESULT');
   };
 
   const votedCount = Object.keys(votes).length;

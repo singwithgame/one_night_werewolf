@@ -1,5 +1,6 @@
-import { ref, set, get, child, update, onValue, off } from 'firebase/database';
+import { ref, set, get, child, update } from 'firebase/database';
 import { db } from '../lib/firebase';
+import { appendPublicLog } from '../lib/gameMeta';
 
 // 6자리 랜덤 숫자 방 코드 생성
 const generateRoomCode = () => {
@@ -45,6 +46,7 @@ export const createRoom = async (hostUid: string, nickname: string, timeLimit: n
       hostUid,
       timeLimit,
       phase: 'SETUP',
+      round: 1,
       createdAt: Date.now(),
     },
     players: {
@@ -54,6 +56,8 @@ export const createRoom = async (hostUid: string, nickname: string, timeLimit: n
       }
     }
   });
+
+  await appendPublicLog(roomCode, `방 ${roomCode}이(가) 생성되었습니다. (${nickname}님이 방장으로 입장)`, 'INFO');
 
   return roomCode;
 };
@@ -80,6 +84,8 @@ export const joinRoom = async (roomCode: string, uid: string, nickname: string):
       isHost: false,
     }
   });
+
+  await appendPublicLog(code, `${nickname}님이 대기실에 입장했습니다.`, 'PLAYER');
 
   return true;
 };

@@ -72,12 +72,26 @@ export default function LobbyPage() {
           >
             새로운 방 만들기 (Host)
           </button>
-          <button 
-            onClick={() => { setMode('HISTORY'); setError(''); setPassword(''); }}
-            className="w-full mt-2 text-text-tertiary underline hover:text-primary transition-colors text-sm"
-          >
-            과거 게임 기록 조회
-          </button>
+          <div className="flex items-center justify-center gap-5 mt-2">
+            <button 
+              type="button"
+              onClick={() => {
+                const url = `${window.location.origin}${window.location.pathname}#/board`;
+                window.open(url, 'onw-board', 'noopener,noreferrer');
+              }}
+              className="text-text-tertiary underline hover:text-primary transition-colors text-sm"
+            >
+              공용 보드 화면 열기
+            </button>
+            <span className="text-border text-xs">·</span>
+            <button 
+              type="button"
+              onClick={() => { setMode('HISTORY'); setError(''); setPassword(''); }}
+              className="text-text-tertiary underline hover:text-primary transition-colors text-sm"
+            >
+              과거 게임 기록 조회
+            </button>
+          </div>
         </div>
       </div>
     );

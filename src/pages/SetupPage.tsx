@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ref, onValue, update } from 'firebase/database';
+import { Check, Copy, ExternalLink, Monitor } from 'lucide-react';
 import { db, getLocalUid } from '../lib/firebase';
 import { useGameStore } from '../store/gameStore';
 import type { Role } from '../services/gameService';
+import { getBoardUrl, openBoardWindow } from '../lib/gameMeta';
 
 const AVAILABLE_ROLES: { id: Role; label: string; max: number }[] = [
   { id: 'WEREWOLF', label: '늑대인간', max: 2 },
@@ -24,6 +26,7 @@ export default function SetupPage() {
   const [players, setPlayers] = useState<{ uid: string; nickname: string; isHost: boolean; ready?: boolean }[]>([]);
   const [loading, setLoading] = useState(false);
   const [deck, setDeck] = useState<Role[]>([]);
+  const [boardCopied, setBoardCopied] = useState(false);
   
   const uid = getLocalUid();
   const myPlayer = players.find(p => p.uid === uid);
@@ -174,9 +177,41 @@ export default function SetupPage() {
 
   return (
     <div className="flex flex-col items-center justify-center space-y-6 animate-in fade-in duration-500 w-full text-center">
-      <div className="space-y-1">
-        <p className="text-xs uppercase text-text-tertiary">입장 코드</p>
-        <h1 className="font-display text-4xl font-bold text-primary tracking-widest">{roomId}</h1>
+      <div className="space-y-3 w-full">
+        <div className="space-y-1">
+          <p className="text-xs uppercase text-text-tertiary">입장 코드</p>
+          <h1 className="font-display text-4xl font-bold text-primary tracking-widest">{roomId}</h1>
+        </div>
+        {roomId && (
+          <div className="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => openBoardWindow(roomId)}
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-card px-4 py-2 text-xs font-semibold text-foreground hover:border-primary/60 hover:bg-primary/10 active:scale-95 transition-all shadow-sm"
+            >
+              <Monitor className="w-3.5 h-3.5 text-primary" />
+              공용 보드 새 창으로 열기
+              <ExternalLink className="w-3 h-3 text-text-tertiary" />
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(getBoardUrl(roomId));
+                  setBoardCopied(true);
+                  setTimeout(() => setBoardCopied(false), 1800);
+                } catch {
+                  // ignore clipboard failure
+                }
+              }}
+              aria-label="공용 보드 링크 복사"
+              title="공용 보드 링크 복사"
+              className="inline-flex items-center justify-center rounded-full border border-border bg-surface-card p-2 text-text-secondary hover:text-primary hover:border-primary/60 active:scale-95 transition-all shadow-sm"
+            >
+              {boardCopied ? <Check className="w-3.5 h-3.5 text-success" /> : <Copy className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="w-full bg-surface-card border border-border rounded-xl p-6">
