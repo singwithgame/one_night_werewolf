@@ -52,5 +52,5 @@ export const startGame = async (roomId: string, players: any[], deck: Role[]) =>
   updates[`rooms/${roomId}/info/phase`] = 'NIGHT';
 
   await update(ref(db), updates);
-  await appendPublicLog(roomId, `게임이 시작되었습니다. 밤 페이즈에 진입합니다. (참가자 ${players.length}명)`, 'PHASE');
+  await appendPublicLog(roomId, `게임 시작 · 밤 페이즈 진입 (${players.length}명)`, 'PHASE');
 };

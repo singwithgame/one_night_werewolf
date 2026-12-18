@@ -226,7 +226,7 @@ export default function NightResultPage() {
           onClick={async () => {
             if (!roomId) return;
             await update(ref(db, `rooms/${roomId}/info`), { phase: 'DAY', dayStartTime: Date.now() });
-            await appendPublicLog(roomId, '아침이 밝았습니다! 낮 토론이 시작됩니다.', 'PHASE');
+            await appendPublicLog(roomId, '아침이 밝았습니다! 낮 토론 시작', 'PHASE');
           }}
           className={`px-8 py-4 rounded-full font-bold shadow-md transition-all mt-4 w-full max-w-xs mx-auto block ${
             readyCount === totalCount && totalCount > 0

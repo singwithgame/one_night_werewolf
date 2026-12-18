@@ -67,7 +67,7 @@ export default function VotingPage() {
       console.error("히스토리 저장 실패:", e);
     }
     await update(ref(db, `rooms/${roomId}/info`), { phase: 'END' });
-    await appendPublicLog(roomId, '투표가 집행되었습니다. 게임 결과를 공개합니다!', 'RESULT');
+    await appendPublicLog(roomId, '투표 집행 · 최종 결과 공개', 'RESULT');
   };
 
   const votedCount = Object.keys(votes).length;

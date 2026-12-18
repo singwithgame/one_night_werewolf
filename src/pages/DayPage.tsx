@@ -62,7 +62,7 @@ export default function DayPage() {
       // 시간이 0이 되면 자동으로 투표 페이즈로 이동 (방장만 트리거)
       if (remaining <= 0 && isHost && currentPhase === 'DAY' && roomId) {
         update(ref(db, `rooms/${roomId}/info`), { phase: 'VOTING' });
-        appendPublicLog(roomId, '토론 시간이 종료되었습니다. 처형 투표를 시작합니다.', 'PHASE');
+        appendPublicLog(roomId, '토론 종료 · 처형 투표 시작', 'PHASE');
       }
     };
     
@@ -74,7 +74,7 @@ export default function DayPage() {
   const handleSkipToVoting = async () => {
     if (!roomId || !isHost) return;
     await update(ref(db, `rooms/${roomId}/info`), { phase: 'VOTING' });
-    await appendPublicLog(roomId, '낮 토론이 종료되었습니다. 처형 투표를 시작합니다.', 'PHASE');
+    await appendPublicLog(roomId, '낮 토론 종료 · 처형 투표 시작', 'PHASE');
   };
 
   const minutes = Math.floor(timeLeft / 60);

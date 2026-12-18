@@ -57,7 +57,7 @@ export const createRoom = async (hostUid: string, nickname: string, timeLimit: n
     }
   });
 
-  await appendPublicLog(roomCode, `방 ${roomCode}이(가) 생성되었습니다. (${nickname}님이 방장으로 입장)`, 'INFO');
+  await appendPublicLog(roomCode, `방 ${roomCode} 생성 (방장: ${nickname})`, 'INFO');
 
   return roomCode;
 };

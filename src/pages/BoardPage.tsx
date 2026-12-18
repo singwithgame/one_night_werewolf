@@ -511,7 +511,7 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
           </div>
 
           {notFound && (
-            <div className="rounded-xl bg-destructive/10 border border-destructive/30 px-4 py-2.5 text-[clamp(0.75rem,1.15cqi,0.95rem)] text-destructive font-medium">
+            <div className="rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-2.5 text-[clamp(0.75rem,1.15cqi,0.95rem)] text-destructive font-medium">
               방 코드 <span className="font-bold tracking-widest">{activeRoomId}</span>을(를) 찾을 수 없거나 종료되었습니다.
             </div>
           )}
@@ -693,7 +693,7 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
               </div>
               <div className="w-full h-[0.6cqi] rounded-full bg-muted overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-success transition-all duration-500"
+                  className="h-full rounded-full bg-emerald-500 transition-all duration-500"
                   style={{ width: `${pct}%` }}
                 />
               </div>
@@ -747,7 +747,7 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
               </div>
               <div className="w-full h-[0.65cqi] rounded-full bg-muted overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-success transition-all duration-500"
+                  className="h-full rounded-full bg-emerald-500 transition-all duration-500"
                   style={{ width: `${pct}%` }}
                 />
               </div>
@@ -781,7 +781,7 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
                 낮 토론 남은 시간
               </span>
               {isUrgent && (
-                <span className="text-[clamp(0.6rem,0.85cqi,0.75rem)] font-bold px-2 py-0.5 rounded-full bg-destructive/15 text-destructive animate-pulse">
+                <span className="text-[clamp(0.6rem,0.85cqi,0.75rem)] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-destructive animate-pulse">
                   마감 임박
                 </span>
               )}
@@ -804,7 +804,7 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
                   style={{ width: `${timerRatio}%` }}
                 />
               </div>
-              <p className="text-[clamp(0.65rem,0.92cqi,0.8rem)] text-text-tertiary">
+              <p className="text-[clamp(0.65rem,0.92cqi,0.8rem)] text-text-tertiary break-keep leading-relaxed">
                 밤 행동 해결 순서:{' '}
                 {activeNightOrder.map((r) => r.meta.label).join(' → ') || '없음'}
               </p>
@@ -830,7 +830,7 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
         <div className="h-full grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-[1.5cqi] items-center">
           <div className="flex flex-col justify-center gap-[1cqi] text-left min-w-0">
             <div className="flex items-center gap-[0.8cqi]">
-              <div className="w-[3cqi] h-[3cqi] rounded-xl bg-destructive/15 border border-destructive/30 flex items-center justify-center shrink-0">
+              <div className="w-[3cqi] h-[3cqi] rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center shrink-0">
                 <Vote className="w-[1.5cqi] h-[1.5cqi] text-destructive" />
               </div>
               <div className="min-w-0">
@@ -905,7 +905,7 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
               endgameSummary.deadPlayers.map((deadUid) => (
                 <span
                   key={deadUid}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-destructive/10 border border-destructive/30 px-2.5 py-1 text-[clamp(0.72rem,1cqi,0.88rem)] font-bold text-destructive"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-500/10 border border-red-500/30 px-2.5 py-1 text-[clamp(0.72rem,1cqi,0.88rem)] font-bold text-destructive"
                 >
                   {playersMap[deadUid]?.nickname || '알 수 없음'}
                   <span className="text-[clamp(0.62rem,0.85cqi,0.74rem)] opacity-80">
@@ -951,7 +951,7 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
 
     if (phase === 'SETUP') {
       statusBadge = isSetupReady ? (
-        <span className="inline-flex items-center gap-1 rounded-full bg-success/15 text-success px-2 py-0.5 text-[clamp(0.6rem,0.85cqi,0.75rem)] font-bold">
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 text-emerald-400 px-2 py-0.5 text-[clamp(0.6rem,0.85cqi,0.75rem)] font-bold">
           <CheckCircle2 className="w-[0.85cqi] h-[0.85cqi]" />
           준비 완료
         </span>
@@ -960,10 +960,10 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
           대기 중
         </span>
       );
-      if (isSetupReady) cardHighlight = 'border-success/40 bg-card';
+      if (isSetupReady) cardHighlight = 'border-emerald-500/40 bg-card';
     } else if (phase === 'NIGHT') {
       statusBadge = isNightReady ? (
-        <span className="inline-flex items-center gap-1 rounded-full bg-success/15 text-success px-2 py-0.5 text-[clamp(0.6rem,0.85cqi,0.75rem)] font-bold">
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 text-emerald-400 px-2 py-0.5 text-[clamp(0.6rem,0.85cqi,0.75rem)] font-bold">
           <CheckCircle2 className="w-[0.85cqi] h-[0.85cqi]" />
           행동 완료
         </span>
@@ -972,10 +972,10 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
           진행 중...
         </span>
       );
-      if (isNightReady) cardHighlight = 'border-success/40 bg-card';
+      if (isNightReady) cardHighlight = 'border-emerald-500/40 bg-card';
     } else if (phase === 'NIGHT_RESULT') {
       statusBadge = isResultReady ? (
-        <span className="inline-flex items-center gap-1 rounded-full bg-success/15 text-success px-2 py-0.5 text-[clamp(0.6rem,0.85cqi,0.75rem)] font-bold">
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 text-emerald-400 px-2 py-0.5 text-[clamp(0.6rem,0.85cqi,0.75rem)] font-bold">
           <CheckCircle2 className="w-[0.85cqi] h-[0.85cqi]" />
           확인 완료
         </span>
@@ -984,7 +984,7 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
           확인 중...
         </span>
       );
-      if (isResultReady) cardHighlight = 'border-success/40 bg-card';
+      if (isResultReady) cardHighlight = 'border-emerald-500/40 bg-card';
     } else if (phase === 'DAY') {
       statusBadge = (
         <span className="inline-flex items-center gap-1 rounded-full bg-secondary border border-border text-text-secondary px-2 py-0.5 text-[clamp(0.6rem,0.85cqi,0.75rem)] font-medium">
@@ -993,7 +993,7 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
       );
     } else if (phase === 'VOTING') {
       statusBadge = hasVoted ? (
-        <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 text-destructive px-2 py-0.5 text-[clamp(0.6rem,0.85cqi,0.75rem)] font-bold">
+        <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 text-red-600 px-2 py-0.5 text-[clamp(0.6rem,0.85cqi,0.75rem)] font-bold">
           <Check className="w-[0.85cqi] h-[0.85cqi]" />
           투표 완료
         </span>
@@ -1002,10 +1002,10 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
           투표 대기
         </span>
       );
-      if (hasVoted) cardHighlight = 'border-destructive/40 bg-card';
+      if (hasVoted) cardHighlight = 'border-red-500/40 bg-card';
     } else if (isEnd) {
       if (isExecuted) {
-        cardHighlight = 'border-destructive bg-destructive/5';
+        cardHighlight = 'border-destructive bg-red-500/10';
       } else {
         cardHighlight = 'border-border bg-card';
       }
@@ -1014,40 +1014,36 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
     return (
       <div
         key={player.uid}
-        className={`rounded-xl border px-[0.95cqi] py-[0.7cqi] flex flex-col justify-between min-w-0 min-h-0 transition-all shadow-sm ${cardHighlight}`}
+        className={`rounded-xl border px-[0.9cqi] py-[0.65cqi] flex flex-col justify-between min-w-0 min-h-0 transition-all shadow-sm ${cardHighlight}`}
       >
-        <div className="flex items-center justify-between gap-1.5 min-w-0">
-          <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center justify-between gap-1 min-w-0">
+          <div className="flex items-center gap-1 min-w-0">
             <span className="text-[clamp(0.58rem,0.82cqi,0.72rem)] font-bold text-text-tertiary tabular-nums shrink-0">
               #{index + 1}
             </span>
-            <span className="font-bold text-[clamp(0.78rem,1.15cqi,1rem)] text-foreground truncate">
+            <span className="font-bold text-[clamp(0.76rem,1.12cqi,0.98rem)] text-foreground truncate">
               {player.nickname}
             </span>
             {player.isHost && (
               <Crown className="w-[0.95cqi] h-[0.95cqi] text-amber-500 shrink-0" aria-label="방장" />
             )}
           </div>
-          {isEnd ? (
-            receivedVotes > 0 ? (
-              <span
-                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[clamp(0.55rem,0.78cqi,0.68rem)] font-bold tabular-nums ${
-                  isExecuted
-                    ? 'bg-destructive text-destructive-foreground'
-                    : 'bg-destructive/10 text-destructive'
-                }`}
-              >
-                {isExecuted ? `처형 · ${receivedVotes}표` : `${receivedVotes}표`}
-              </span>
-            ) : null
-          ) : (
-            <div className="shrink-0">{statusBadge}</div>
+          {isEnd && receivedVotes > 0 && (
+            <span
+              className={`shrink-0 rounded-full px-1.5 py-0.5 text-[clamp(0.54rem,0.76cqi,0.68rem)] font-bold tabular-nums whitespace-nowrap ${
+                isExecuted
+                  ? 'bg-destructive text-destructive-foreground'
+                  : 'bg-red-500/10 text-destructive'
+              }`}
+            >
+              {isExecuted ? `처형 · ${receivedVotes}표` : `${receivedVotes}표`}
+            </span>
           )}
         </div>
 
         {isEnd ? (
           <div className="mt-[0.35cqi] space-y-[0.25cqi] min-w-0">
-            <div className="flex items-center gap-1 flex-wrap text-[clamp(0.68rem,0.98cqi,0.85rem)] leading-tight">
+            <div className="flex items-center gap-1 flex-wrap text-[clamp(0.66rem,0.96cqi,0.84rem)] leading-tight">
               {roleChanged ? (
                 <>
                   <span className="text-text-tertiary line-through">
@@ -1065,12 +1061,12 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
             </div>
           </div>
         ) : (
-          <div className="mt-[0.35cqi] flex items-center justify-between text-[clamp(0.58rem,0.8cqi,0.7rem)] text-text-tertiary">
-            <span className="inline-flex items-center gap-1">
-              <Shield className="w-[0.75cqi] h-[0.75cqi] opacity-70" />
-              역할 비공개
+          <div className="mt-[0.4cqi] flex items-center justify-between gap-1.5 min-w-0">
+            <div className="shrink-0 whitespace-nowrap">{statusBadge}</div>
+            <span className="inline-flex items-center gap-0.5 text-[clamp(0.54rem,0.76cqi,0.66rem)] text-text-tertiary whitespace-nowrap shrink-0">
+              <Shield className="w-[0.72cqi] h-[0.72cqi] opacity-65" />
+              비공개
             </span>
-            {phase === 'VOTING' && <span>투표 대상 비공개</span>}
           </div>
         )}
       </div>
@@ -1276,8 +1272,8 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
                   <ScrollText className="w-[1.05cqi] h-[1.05cqi] text-primary" />
                   실시간 공개 진행 로그
                 </h3>
-                <span className="inline-flex items-center gap-1 text-[clamp(0.58rem,0.82cqi,0.72rem)] text-success font-semibold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
+                <span className="inline-flex items-center gap-1 text-[clamp(0.58rem,0.82cqi,0.72rem)] text-emerald-500 font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   LIVE
                 </span>
               </div>
@@ -1298,7 +1294,7 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
                         : entry.kind === 'PHASE'
                         ? 'bg-primary'
                         : entry.kind === 'PLAYER'
-                        ? 'bg-success'
+                        ? 'bg-emerald-500'
                         : 'bg-text-tertiary';
 
                     return (

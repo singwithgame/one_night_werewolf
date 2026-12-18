@@ -130,7 +130,7 @@ export default function EndPage() {
     updates[`rooms/${roomId}/info/round`] = nextRound;
     
     await update(ref(db), updates);
-    await appendPublicLog(roomId, `Round ${nextRound} 준비를 위해 대기실로 돌아왔습니다.`, 'INFO');
+    await appendPublicLog(roomId, `Round ${nextRound} 준비 · 대기실 복귀`, 'INFO');
   };
 
   return (
