@@ -292,9 +292,9 @@ export default function BoardPage({ initialRoomId }: BoardPageProps) {
     }
 
     if (phase === 'VOTING') {
-      const votesRef = ref(db, `rooms/${activeRoomId}/game/votes`);
-      const unsub = onValue(votesRef, (snap) => {
-        // Security boundary: ONLY store voter UIDs (who voted), NEVER vote targets!
+      const votedRef = ref(db, `rooms/${activeRoomId}/game/votedPlayers`);
+      const unsub = onValue(votedRef, (snap) => {
+        // Security boundary: ONLY public votedPlayers flags (never reads secret vote targets)
         setVotedUids(snap.exists() ? Object.keys(snap.val()) : []);
       });
       return () => {

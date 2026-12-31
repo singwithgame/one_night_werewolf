@@ -1,68 +1,125 @@
-import { useState, useEffect } from 'react';
-import { ref, get } from 'firebase/database';
-import { db } from '../lib/firebase';
+import { useState, useEffect, useCallback } from 'react';
+import { ref, get, query, orderByChild, limitToLast } from 'firebase/database';
+import { db, ensureAnonymousAuth } from '../lib/firebase';
 import { useGameStore } from '../store/gameStore';
+
+const PAGE_SIZE = 10;
 
 export default function HistoryPage() {
   const { setPhase } = useGameStore();
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
-  
-  // Pagination & Accordion
-  const [visibleCount, setVisibleCount] = useState(10);
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+
+  // N+1 부분 조회 페이지네이션 & 아코디언 상태 (W1)
+  const [fetchLimit, setFetchLimit] = useState(PAGE_SIZE);
+  const [hasMore, setHasMore] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const roleNameMap: Record<string, string> = {
-    WEREWOLF: '늑대인간', MINION: '하수인', MASON: '프리메이슨', SEER: '예언자',
-    ROBBER: '강도', TROUBLEMAKER: '말썽쟁이', DRUNK: '주정뱅이', INSOMNIAC: '불면증환자',
-    HUNTER: '사냥꾼', TANNER: '무두장이', VILLAGER: '마을주민', DOPPELGANGER: '도플갱어'
+    WEREWOLF: '늑대인간',
+    MINION: '하수인',
+    MASON: '프리메이슨',
+    SEER: '예언자',
+    ROBBER: '강도',
+    TROUBLEMAKER: '말썽쟁이',
+    DRUNK: '주정뱅이',
+    INSOMNIAC: '불면증환자',
+    HUNTER: '사냥꾼',
+    TANNER: '무두장이',
+    VILLAGER: '마을주민',
+    DOPPELGANGER: '도플갱어',
   };
 
   const rolePriority: Record<string, number> = {
-    DOPPELGANGER: 1, WEREWOLF: 2, MINION: 3, MASON: 4, SEER: 5,
-    ROBBER: 6, TROUBLEMAKER: 7, DRUNK: 8, INSOMNIAC: 9, HUNTER: 10,
-    TANNER: 11, VILLAGER: 12
+    DOPPELGANGER: 1,
+    WEREWOLF: 2,
+    MINION: 3,
+    MASON: 4,
+    SEER: 5,
+    ROBBER: 6,
+    TROUBLEMAKER: 7,
+    DRUNK: 8,
+    INSOMNIAC: 9,
+    HUNTER: 10,
+    TANNER: 11,
+    VILLAGER: 12,
   };
 
-  useEffect(() => {
-    const fetchHistory = async () => {
-      try {
-        const historyRef = ref(db, 'history');
-        const snap = await get(historyRef);
-        if (snap.exists()) {
-          const data = snap.val();
-          const finishedRooms = Object.values(data)
-            .map((room: any) => ({
-              ...room,
-              timestamp: room.timestamp || room.info?.dayStartTime || Date.now()
-            }))
-            .sort((a: any, b: any) => b.timestamp - a.timestamp);
-            
-          setHistory(finishedRooms);
-        }
-      } catch (err) {
-        setError('기록을 불러오는데 실패했습니다.');
-      } finally {
-        setLoading(false);
-      }
+  // 전체 history를 통째로 내려받지 않고 최근 limitCount + 1개만 인덱스 쿼리로 조회
+  const fetchHistoryEntries = useCallback(async (limitCount: number) => {
+    await ensureAnonymousAuth();
+    const historyQuery = query(
+      ref(db, 'history'),
+      orderByChild('timestamp'),
+      limitToLast(limitCount + 1)
+    );
+    const snap = await get(historyQuery);
+    if (!snap.exists()) {
+      return { entries: [] as any[], hasMore: false };
+    }
+    const data = snap.val() as Record<string, any>;
+    const entries = Object.entries(data)
+      .map(([id, room]) => ({
+        id,
+        ...room,
+        timestamp: room.timestamp || room.info?.dayStartTime || 0,
+      }))
+      .sort((a, b) => b.timestamp - a.timestamp);
+
+    return {
+      entries: entries.slice(0, limitCount),
+      hasMore: entries.length > limitCount,
     };
-    fetchHistory();
   }, []);
 
-  const handleLoadMore = () => {
-    setVisibleCount(prev => prev + 10);
+  useEffect(() => {
+    let active = true;
+    fetchHistoryEntries(PAGE_SIZE)
+      .then((res) => {
+        if (!active) return;
+        setHistory(res.entries);
+        setHasMore(res.hasMore);
+        setError('');
+      })
+      .catch(() => {
+        if (active) setError('기록을 불러오는데 실패했습니다.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchHistoryEntries]);
+
+  const handleLoadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    const nextLimit = fetchLimit + PAGE_SIZE;
+    setFetchLimit(nextLimit);
+    setLoadingMore(true);
+    try {
+      const res = await fetchHistoryEntries(nextLimit);
+      setHistory(res.entries);
+      setHasMore(res.hasMore);
+      setError('');
+    } catch {
+      setError('기록을 불러오는데 실패했습니다.');
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
-  const toggleExpand = (idx: number) => {
-    setExpandedId(prev => prev === idx ? null : idx);
+  const toggleExpand = (id: string) => {
+    setExpandedId((prev) => (prev === id ? null : id));
   };
 
   return (
     <div className="flex flex-col items-center justify-start space-y-6 animate-in fade-in duration-500 w-full h-full max-h-screen pt-4 pb-12">
       <div className="flex w-full justify-between items-center border-b border-border pb-4 px-4">
         <h1 className="font-display text-2xl font-bold text-primary tracking-tight">과거 기록 열람</h1>
-        <button 
+        <button
           onClick={() => setPhase('LOBBY')}
           className="px-4 py-2 bg-surface-card border-2 border-border text-foreground rounded-lg hover:bg-muted active:scale-95 transition-all font-medium"
         >
@@ -78,7 +135,7 @@ export default function HistoryPage() {
       )}
 
       <div className="w-full space-y-4 overflow-y-auto px-4 pb-20">
-        {history.slice(0, visibleCount).map((room, idx) => {
+        {history.map((room) => {
           const players = room.players || {};
           const initialRoles = room.game?.initialRoles || {};
           const finalRoles = room.game?.currentRoles || {};
@@ -90,17 +147,18 @@ export default function HistoryPage() {
           Object.values(votes).forEach((targetUid: any) => {
             voteCounts[targetUid] = (voteCounts[targetUid] || 0) + 1;
           });
-          const maxVotes = Math.max(...Object.values(voteCounts) as number[], 0);
-          const deadPlayers = maxVotes > 1 ? Object.keys(voteCounts).filter(uid => voteCounts[uid] === maxVotes) : [];
+          const maxVotes = Math.max(...(Object.values(voteCounts) as number[]), 0);
+          const deadPlayers =
+            maxVotes > 1 ? Object.keys(voteCounts).filter((uid) => voteCounts[uid] === maxVotes) : [];
 
           // 승패 판정 로직 복제
           let winningTeam = '';
           let winReason = '';
-          const deadRoles = deadPlayers.map(uid => finalRoles[uid]);
+          const deadRoles = deadPlayers.map((uid) => finalRoles[uid]);
           const isTannerDead = deadRoles.includes('TANNER');
           const isWolfDead = deadRoles.includes('WEREWOLF');
-          const wolvesInTown = Object.keys(players).filter(uid => finalRoles[uid] === 'WEREWOLF');
-          const minionsInTown = Object.keys(players).filter(uid => finalRoles[uid] === 'MINION');
+          const wolvesInTown = Object.keys(players).filter((uid) => finalRoles[uid] === 'WEREWOLF');
+          const minionsInTown = Object.keys(players).filter((uid) => finalRoles[uid] === 'MINION');
 
           if (isTannerDead) {
             winningTeam = '무두장이';
@@ -133,31 +191,29 @@ export default function HistoryPage() {
             }
           }
 
-          const isExpanded = expandedId === idx;
+          const isExpanded = expandedId === room.id;
 
           return (
-            <div key={idx} className="bg-surface-card border-2 border-border rounded-xl shadow-sm hover:border-primary/30 transition-colors overflow-hidden">
-              <button 
-                onClick={() => toggleExpand(idx)}
+            <div
+              key={room.id}
+              className="bg-surface-card border-2 border-border rounded-xl shadow-sm hover:border-primary/30 transition-colors overflow-hidden"
+            >
+              <button
+                onClick={() => toggleExpand(room.id)}
                 className="w-full bg-surface-dark-elevated p-4 border-b border-border flex justify-between items-center text-left"
               >
                 <div>
                   <span className="font-bold text-lg text-primary block">
                     {room.timestamp ? new Date(room.timestamp).toLocaleString() : '시간 정보 없음'}
                   </span>
-                  <span className="text-sm font-medium text-foreground mt-1 block">
-                    {winningTeam} 승리
-                  </span>
+                  <span className="text-sm font-medium text-foreground mt-1 block">{winningTeam} 승리</span>
                 </div>
-                <span className="text-text-tertiary text-2xl">
-                  {isExpanded ? '−' : '+'}
-                </span>
+                <span className="text-text-tertiary text-2xl">{isExpanded ? '−' : '+'}</span>
               </button>
-              
+
               {isExpanded && (
                 <div className="p-4 space-y-6 animate-in slide-in-from-top-2 duration-300">
                   <div className="bg-input-background p-3 rounded-lg border border-border">
-                    
                     <p className="text-sm text-text-secondary">{winReason}</p>
                   </div>
 
@@ -165,8 +221,11 @@ export default function HistoryPage() {
                     <h3 className="font-medium text-text-primary mb-3">처형된 플레이어</h3>
                     {deadPlayers.length > 0 ? (
                       <div className="flex flex-wrap gap-2">
-                        {deadPlayers.map(uid => (
-                          <div key={uid} className="bg-destructive/10 border border-destructive/30 text-destructive px-4 py-2 rounded-lg font-bold shadow-sm">
+                        {deadPlayers.map((uid) => (
+                          <div
+                            key={uid}
+                            className="bg-destructive/10 border border-destructive/30 text-destructive px-4 py-2 rounded-lg font-bold shadow-sm"
+                          >
                             {players[uid]?.nickname}
                           </div>
                         ))}
@@ -180,39 +239,52 @@ export default function HistoryPage() {
                     <ul className="space-y-3">
                       {Object.keys(players)
                         .sort((a, b) => (rolePriority[initialRoles[a]] || 99) - (rolePriority[initialRoles[b]] || 99))
-                        .map(uid => {
+                        .map((uid) => {
                           const initRole = initialRoles[uid];
                           const finalRole = finalRoles[uid];
                           const changed = initRole !== finalRole;
-                          
+
                           const myVote = votes[uid];
                           const myVoteTargetName = myVote ? players[myVote]?.nickname : '투표 안함';
                           const receivedVotes = voteCounts[uid] || 0;
-                          
+
                           return (
-                            <li key={uid} className="flex flex-col p-4 rounded-xl bg-input-background border border-border space-y-3 shadow-sm">
+                            <li
+                              key={uid}
+                              className="flex flex-col p-4 rounded-xl bg-input-background border border-border space-y-3 shadow-sm"
+                            >
                               <div className="flex justify-between items-center">
                                 <span className="font-bold text-lg text-foreground flex items-center gap-2">
                                   {players[uid]?.nickname}
-                                  {receivedVotes > 0 && <span className="text-xs bg-destructive/10 text-destructive px-2 py-0.5 rounded-full">{receivedVotes}표 받음</span>}
+                                  {receivedVotes > 0 && (
+                                    <span className="text-xs bg-destructive/10 text-destructive px-2 py-0.5 rounded-full">
+                                      {receivedVotes}표 받음
+                                    </span>
+                                  )}
                                 </span>
                                 <div className="flex items-center gap-2 text-sm">
                                   {changed ? (
                                     <>
-                                      <span className="text-text-tertiary line-through">{roleNameMap[initRole] || initRole}</span>
+                                      <span className="text-text-tertiary line-through">
+                                        {roleNameMap[initRole] || initRole}
+                                      </span>
                                       <span className="text-text-tertiary">➔</span>
-                                      <span className="text-primary font-bold">{roleNameMap[finalRole] || finalRole}</span>
+                                      <span className="text-primary font-bold">
+                                        {roleNameMap[finalRole] || finalRole}
+                                      </span>
                                     </>
                                   ) : (
-                                    <span className="text-primary font-bold">{roleNameMap[finalRole] || finalRole}</span>
+                                    <span className="text-primary font-bold">
+                                      {roleNameMap[finalRole] || finalRole}
+                                    </span>
                                   )}
                                 </div>
                               </div>
-                              
+
                               <div className="text-sm text-text-secondary bg-surface-card p-2 rounded border border-border/50">
                                 <span className="font-semibold">투표 →</span> {myVoteTargetName}
                               </div>
-                              
+
                               {nightResults[uid] && (
                                 <div className="text-sm text-text-secondary bg-primary/5 p-2 rounded border border-primary/20 whitespace-pre-wrap">
                                   {nightResults[uid]}
@@ -220,7 +292,7 @@ export default function HistoryPage() {
                               )}
                             </li>
                           );
-                      })}
+                        })}
                     </ul>
                   </div>
                 </div>
@@ -229,12 +301,13 @@ export default function HistoryPage() {
           );
         })}
 
-        {visibleCount < history.length && (
+        {hasMore && (
           <button
-            onClick={handleLoadMore}
-            className="w-full py-4 bg-surface-card border-2 border-border rounded-xl font-bold text-text-secondary hover:text-foreground hover:border-primary/50 transition-colors"
+            onClick={() => void handleLoadMore()}
+            disabled={loadingMore}
+            className="w-full py-4 bg-surface-card border-2 border-border rounded-xl font-bold text-text-secondary hover:text-foreground hover:border-primary/50 transition-colors disabled:opacity-50"
           >
-            더 불러오기
+            {loadingMore ? '불러오는 중...' : '더 불러오기'}
           </button>
         )}
       </div>

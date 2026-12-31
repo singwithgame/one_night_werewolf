@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ref, onValue, update } from 'firebase/database';
 import { Check, Copy, ExternalLink, Monitor } from 'lucide-react';
-import { db, getLocalUid } from '../lib/firebase';
+import { db, getCurrentUid } from '../lib/firebase';
 import { useGameStore } from '../store/gameStore';
-import type { Role } from '../services/gameService';
+import { startGame, type Role } from '../services/gameService';
+import { leaveRoom } from '../services/roomService';
 import { getBoardUrl, openBoardWindow } from '../lib/gameMeta';
 
 const AVAILABLE_ROLES: { id: Role; label: string; max: number }[] = [
@@ -22,17 +23,17 @@ const AVAILABLE_ROLES: { id: Role; label: string; max: number }[] = [
 ];
 
 export default function SetupPage() {
-  const { roomId, isHost, setPhase } = useGameStore();
+  const { roomId, isHost, uid: storeUid, setPhase, setRoomMissing, resetGame } = useGameStore();
   const [players, setPlayers] = useState<{ uid: string; nickname: string; isHost: boolean; ready?: boolean }[]>([]);
   const [loading, setLoading] = useState(false);
   const [deck, setDeck] = useState<Role[]>([]);
   const [boardCopied, setBoardCopied] = useState(false);
-  
-  const uid = getLocalUid();
-  const myPlayer = players.find(p => p.uid === uid);
+
+  const uid = storeUid || getCurrentUid() || '';
+  const myPlayer = players.find((p) => p.uid === uid);
   const requiredCards = players.length >= 3 ? players.length + 3 : 6;
   const isDeckValid = deck.length === requiredCards;
-  const allReady = players.length >= 3 && players.every(p => p.ready);
+  const allReady = players.length >= 3 && players.every((p) => p.ready);
 
   useEffect(() => {
     if (!roomId) return;
@@ -40,11 +41,13 @@ export default function SetupPage() {
     const unsubscribe = onValue(roomRef, (snapshot) => {
       if (snapshot.exists()) {
         const data = snapshot.val();
-        const playerList = Object.keys(data).map(uid => ({
-          uid,
-          ...data[uid]
+        const playerList = Object.keys(data).map((key) => ({
+          uid: key,
+          ...data[key],
         }));
         setPlayers(playerList);
+      } else {
+        setPlayers([]);
       }
     });
 
@@ -55,14 +58,17 @@ export default function SetupPage() {
       } else if (isHost) {
         // 방장이 처음 들어왔을 때 초기 덱 설정
         const initDeck: Role[] = ['WEREWOLF', 'WEREWOLF', 'SEER', 'ROBBER', 'TROUBLEMAKER', 'VILLAGER'];
-        update(ref(db, `rooms/${roomId}/settings`), { deck: initDeck });
+        void update(ref(db, `rooms/${roomId}/settings`), { deck: initDeck });
       }
     });
 
-    return () => { unsubscribe(); unsubDeck(); };
+    return () => {
+      unsubscribe();
+      unsubDeck();
+    };
   }, [roomId, isHost]);
 
-  // 게임 페이즈 변경 감지
+  // 게임 페이즈 변경 및 방 삭제 감지
   useEffect(() => {
     if (!roomId) return;
     const phaseRef = ref(db, `rooms/${roomId}/info/phase`);
@@ -73,35 +79,38 @@ export default function SetupPage() {
           setPhase(newPhase);
         }
       } else {
-        setPhase('LOBBY');
+        setRoomMissing(true);
       }
     });
     return () => unsubscribe();
-  }, [roomId, setPhase]);
+  }, [roomId, setPhase, setRoomMissing]);
 
+  // 퇴장 시 방장이면 남은 첫 활성 플레이어에게 자동 위임, 마지막 인원이면 방 정리 (W2)
   const handleLeaveRoom = async () => {
-    if (!roomId || !uid) return;
-    if (isHost) {
-      const { set } = await import('firebase/database');
-      await set(ref(db, `rooms/${roomId}`), null);
-    } else {
-      const { set } = await import('firebase/database');
-      await set(ref(db, `rooms/${roomId}/players/${uid}`), null);
+    if (!roomId || !uid) {
+      resetGame();
+      return;
     }
-    setPhase('LOBBY');
+    try {
+      await leaveRoom(roomId, uid);
+    } catch (e) {
+      console.error('방 나가기 실패:', e);
+    } finally {
+      resetGame();
+    }
   };
 
   const toggleReady = async () => {
     if (!roomId || !uid) return;
     await update(ref(db, `rooms/${roomId}/players/${uid}`), {
-      ready: !(myPlayer?.ready)
+      ready: !myPlayer?.ready,
     });
   };
 
   const handleRoleCountChange = async (roleId: Role, delta: number) => {
     if (!isHost || !roomId || roleId === 'WEREWOLF') return;
-    const count = deck.filter(r => r === roleId).length;
-    const roleDef = AVAILABLE_ROLES.find(r => r.id === roleId);
+    const count = deck.filter((r) => r === roleId).length;
+    const roleDef = AVAILABLE_ROLES.find((r) => r.id === roleId);
     if (!roleDef) return;
 
     let newDeck = [...deck];
@@ -109,7 +118,7 @@ export default function SetupPage() {
       if (delta > 0 && count === 0) {
         newDeck.push('MASON', 'MASON');
       } else if (delta < 0 && count === 2) {
-        newDeck = newDeck.filter(r => r !== 'MASON');
+        newDeck = newDeck.filter((r) => r !== 'MASON');
       }
     } else {
       if (delta > 0 && count < roleDef.max) {
@@ -119,7 +128,7 @@ export default function SetupPage() {
         if (idx > -1) newDeck.splice(idx, 1);
       }
     }
-    
+
     // DB 동기화
     await update(ref(db, `rooms/${roomId}/settings`), { deck: newDeck });
   };
@@ -128,14 +137,14 @@ export default function SetupPage() {
     if (!isHost || !roomId) return;
     const newDeck: Role[] = [];
     const base: Role[] = ['WEREWOLF', 'WEREWOLF', 'SEER', 'ROBBER', 'TROUBLEMAKER'];
-    base.forEach(r => newDeck.push(r));
-    
+    base.forEach((r) => newDeck.push(r));
+
     let attempts = 0;
     while (newDeck.length < requiredCards && attempts < 100) {
       attempts++;
       const randomRole = AVAILABLE_ROLES[Math.floor(Math.random() * AVAILABLE_ROLES.length)];
       if (randomRole.id === 'WEREWOLF') continue; // 늑대인간은 고정
-      const currentCount = newDeck.filter(r => r === randomRole.id).length;
+      const currentCount = newDeck.filter((r) => r === randomRole.id).length;
       if (randomRole.id === 'MASON') {
         if (currentCount === 0 && newDeck.length + 2 <= requiredCards) {
           newDeck.push('MASON', 'MASON');
@@ -150,9 +159,9 @@ export default function SetupPage() {
   };
 
   const handleStartGame = async () => {
-    if (!isHost) return;
+    if (!isHost || !roomId) return;
     if (players.length < 3 || players.length > 13) {
-      alert("플레이어는 3~10명이어야 합니다.");
+      alert('플레이어는 3~10명이어야 합니다.');
       return;
     }
     if (!isDeckValid) {
@@ -160,17 +169,16 @@ export default function SetupPage() {
       return;
     }
     if (!allReady) {
-      alert("모든 플레이어가 준비 완료해야 합니다.");
+      alert('모든 플레이어가 준비 완료해야 합니다.');
       return;
     }
 
     setLoading(true);
     try {
-      const { startGame } = await import('../services/gameService');
-      await startGame(roomId as string, players, deck);
+      await startGame(roomId, players, deck);
     } catch (e) {
       console.error(e);
-      alert("게임 시작 중 오류가 발생했습니다.");
+      alert('게임 시작 중 오류가 발생했습니다.');
     }
     setLoading(false);
   };
@@ -221,13 +229,21 @@ export default function SetupPage() {
         </h3>
         <ul className="space-y-2">
           {players.map((p) => (
-            <li 
-              key={p.uid} 
-              className={`flex items-center justify-between p-3 rounded-lg border ${p.uid === uid ? 'border-primary/50 bg-primary/10' : 'border-border bg-input-background'}`}
+            <li
+              key={p.uid}
+              className={`flex items-center justify-between p-3 rounded-lg border ${
+                p.uid === uid ? 'border-primary/50 bg-primary/10' : 'border-border bg-input-background'
+              }`}
             >
               <div className="flex items-center gap-2">
-                <span className="font-medium text-foreground">{p.nickname} {p.uid === uid && '(나)'}</span>
-                {p.isHost && <span className="text-[10px] bg-primary text-primary-foreground px-2 py-0.5 rounded-full font-medium">방장</span>}
+                <span className="font-medium text-foreground">
+                  {p.nickname} {p.uid === uid && '(나)'}
+                </span>
+                {p.isHost && (
+                  <span className="text-[10px] bg-primary text-primary-foreground px-2 py-0.5 rounded-full font-medium">
+                    방장
+                  </span>
+                )}
               </div>
               <div>
                 {p.ready ? (
@@ -239,12 +255,12 @@ export default function SetupPage() {
             </li>
           ))}
         </ul>
-        
+
         <div className="mt-6 pt-4 border-t border-border">
           <button
-            onClick={toggleReady}
+            onClick={() => void toggleReady()}
             className={`w-full py-3 rounded-full font-bold transition-all ${
-              myPlayer?.ready 
+              myPlayer?.ready
                 ? 'bg-border text-foreground hover:bg-border/80'
                 : 'bg-primary text-primary-foreground hover:opacity-90 active:scale-95 shadow-md'
             }`}
@@ -260,25 +276,47 @@ export default function SetupPage() {
             직업 설정 (현재 {deck.length}장 / 필요 {requiredCards}장)
           </h3>
           {isHost && (
-            <button onClick={setRandomDeck} className="text-xs bg-muted text-foreground px-3 py-1 rounded-md hover:bg-border">
+            <button
+              onClick={() => void setRandomDeck()}
+              className="text-xs bg-muted text-foreground px-3 py-1 rounded-md hover:bg-border"
+            >
               랜덤 구성
             </button>
           )}
         </div>
-        
+
         <div className="grid grid-cols-2 gap-2">
-          {AVAILABLE_ROLES.map(role => {
-            const count = deck.filter(r => r === role.id).length;
+          {AVAILABLE_ROLES.map((role) => {
+            const count = deck.filter((r) => r === role.id).length;
             return (
-              <div key={role.id} className="flex items-center justify-between bg-input-background border border-border p-2 rounded-lg">
+              <div
+                key={role.id}
+                className="flex items-center justify-between bg-input-background border border-border p-2 rounded-lg"
+              >
                 <span className={`text-sm ${count > 0 ? 'text-primary font-bold' : 'text-text-tertiary'}`}>
                   {role.label}
                 </span>
                 {isHost ? (
                   <div className="flex items-center gap-2">
-                    <button onClick={() => handleRoleCountChange(role.id, -1)} disabled={count === 0 || role.id === 'WEREWOLF'} className="w-6 h-6 rounded-full bg-muted flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed">-</button>
+                    <button
+                      onClick={() => void handleRoleCountChange(role.id, -1)}
+                      disabled={count === 0 || role.id === 'WEREWOLF'}
+                      className="w-6 h-6 rounded-full bg-muted flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed"
+                    >
+                      -
+                    </button>
                     <span className="text-sm font-medium w-4 text-center">{count}</span>
-                    <button onClick={() => handleRoleCountChange(role.id, 1)} disabled={count === role.max || role.id === 'WEREWOLF' || (role.id === 'MASON' ? deck.length + 2 > requiredCards : deck.length >= requiredCards)} className="w-6 h-6 rounded-full bg-muted flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed">+</button>
+                    <button
+                      onClick={() => void handleRoleCountChange(role.id, 1)}
+                      disabled={
+                        count === role.max ||
+                        role.id === 'WEREWOLF' ||
+                        (role.id === 'MASON' ? deck.length + 2 > requiredCards : deck.length >= requiredCards)
+                      }
+                      className="w-6 h-6 rounded-full bg-muted flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed"
+                    >
+                      +
+                    </button>
                   </div>
                 ) : (
                   <span className="text-sm font-medium">{count}장</span>
@@ -295,16 +333,16 @@ export default function SetupPage() {
       </div>
 
       {isHost && (
-        <button 
-          onClick={handleStartGame}
+        <button
+          onClick={() => void handleStartGame()}
           disabled={loading || players.length < 3 || !isDeckValid || !allReady}
           className="w-full bg-primary text-primary-foreground py-4 rounded-full font-bold tracking-wide transition-all disabled:opacity-50 disabled:active:scale-100 hover:scale-[1.02] active:scale-95 shadow-lg mt-4"
         >
           {loading ? '시작 준비 중...' : '게임 시작하기'}
         </button>
       )}
-      <button 
-        onClick={handleLeaveRoom}
+      <button
+        onClick={() => void handleLeaveRoom()}
         className="w-full mt-4 text-text-tertiary underline hover:text-destructive transition-colors text-sm"
       >
         대기실에서 나가기

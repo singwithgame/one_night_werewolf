@@ -1,81 +1,97 @@
 import { useState, useEffect, useMemo } from 'react';
-import { ref, onValue, update } from 'firebase/database';
-import { db, getLocalUid } from '../lib/firebase';
+import { ref, onValue, set } from 'firebase/database';
+import { db, getCurrentUid } from '../lib/firebase';
 import { useGameStore } from '../store/gameStore';
-import { appendPublicLog } from '../lib/gameMeta';
+import { finalizeGameAndSaveHistory } from '../services/gameService';
 
 export default function VotingPage() {
-  const { roomId, isHost, setPhase } = useGameStore();
-  const uid = getLocalUid();
-  
-  const [players, setPlayers] = useState<{ uid: string; nickname: string }[]>([]);
-  const [votes, setVotes] = useState<Record<string, string>>({});
-  const myVote = votes[uid];
+  const { roomId, isHost, uid: storeUid, setPhase, setRoomMissing } = useGameStore();
+  const uid = storeUid || getCurrentUid() || '';
 
+  const [players, setPlayers] = useState<{ uid: string; nickname: string }[]>([]);
+  const [votedPlayers, setVotedPlayers] = useState<Record<string, boolean>>({});
+  const [myVote, setMyVote] = useState<string | null>(null);
+  const [ending, setEnding] = useState(false);
+  // 기기별 무작위 투표 순서를 유지하기 위한 세션 시드 (P-011)
+  const [shuffleSeed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
+
+  // 페이즈 변경 및 방 삭제 감지
   useEffect(() => {
     if (!roomId) return;
     const phaseRef = ref(db, `rooms/${roomId}/info/phase`);
     const unsubPhase = onValue(phaseRef, (snap) => {
       if (snap.exists()) {
         const newPhase = snap.val();
-        
         if (newPhase !== 'VOTING') setPhase(newPhase);
-
+      } else {
+        setRoomMissing(true);
       }
     });
     return () => unsubPhase();
-  }, [roomId, setPhase]);
+  }, [roomId, setPhase, setRoomMissing]);
 
+  // 공개 투표 완료 현황과 본인 비밀 투표 대상만 분리 구독 (W3)
   useEffect(() => {
-    if (!roomId) return;
+    if (!roomId || !uid) return;
     const playersRef = ref(db, `rooms/${roomId}/players`);
     const unsubscribePlayers = onValue(playersRef, (snap) => {
       if (snap.exists()) {
         const data = snap.val();
-        setPlayers(Object.keys(data).map(key => ({ uid: key, nickname: data[key].nickname })));
+        setPlayers(Object.keys(data).map((key) => ({ uid: key, nickname: data[key].nickname })));
       }
     });
 
-    const votesRef = ref(db, `rooms/${roomId}/game/votes`);
-    const unsubscribeVotes = onValue(votesRef, (snap) => {
-      if (snap.exists()) setVotes(snap.val());
-      else setVotes({});
+    const votedRef = ref(db, `rooms/${roomId}/game/votedPlayers`);
+    const unsubscribeVoted = onValue(votedRef, (snap) => {
+      if (snap.exists()) setVotedPlayers(snap.val());
+      else setVotedPlayers({});
     });
 
-    return () => { unsubscribePlayers(); unsubscribeVotes(); };
+    const myVoteRef = ref(db, `roomSecrets/${roomId}/votes/${uid}`);
+    const unsubscribeMyVote = onValue(myVoteRef, (snap) => {
+      setMyVote(snap.exists() ? (snap.val() as string) : null);
+    });
+
+    return () => {
+      unsubscribePlayers();
+      unsubscribeVoted();
+      unsubscribeMyVote();
+    };
   }, [roomId, uid]);
 
+  // 실제 투표 대상은 비밀 경로에, 투표 완료 여부만 공개 경로에 기록
   const handleVote = async (targetId: string) => {
-    if (!roomId) return;
-    await update(ref(db, `rooms/${roomId}/game/votes`), { [uid]: targetId });
+    if (!roomId || !uid) return;
+    setMyVote(targetId);
+    await set(ref(db, `roomSecrets/${roomId}/votes/${uid}`), targetId);
+    await set(ref(db, `rooms/${roomId}/game/votedPlayers/${uid}`), true);
   };
 
   const handleEndGame = async () => {
-    if (!roomId || !isHost) return;
+    if (!roomId || !isHost || ending) return;
+    setEnding(true);
     try {
-      const { get, push, set } = await import('firebase/database');
-      const roomSnap = await get(ref(db, `rooms/${roomId}`));
-      if (roomSnap.exists()) {
-        const historyRef = push(ref(db, 'history'));
-        await set(historyRef, {
-          roomId: roomId,
-          timestamp: Date.now(),
-          ...roomSnap.val()
-        });
-      }
+      await finalizeGameAndSaveHistory(roomId);
     } catch (e) {
-      console.error("히스토리 저장 실패:", e);
+      console.error('투표 집행 실패:', e);
+    } finally {
+      setEnding(false);
     }
-    await update(ref(db, `rooms/${roomId}/info`), { phase: 'END' });
-    await appendPublicLog(roomId, '투표 집행 · 최종 결과 공개', 'RESULT');
   };
 
-  const votedCount = Object.keys(votes).length;
+  const votedCount = Object.keys(votedPlayers).length;
   const allVoted = votedCount === players.length && players.length > 0;
 
   const shuffledPlayers = useMemo(() => {
-    return [...players].sort(() => Math.random() - 0.5);
-  }, [players.length]);
+    const hashOrder = (id: string) => {
+      let h = shuffleSeed;
+      for (let i = 0; i < id.length; i++) {
+        h = (Math.imul(31, h) + id.charCodeAt(i)) | 0;
+      }
+      return h;
+    };
+    return [...players].sort((a, b) => hashOrder(a.uid) - hashOrder(b.uid));
+  }, [players, shuffleSeed]);
 
   return (
     <div className="flex flex-col items-center justify-center space-y-8 animate-in fade-in duration-500 w-full text-center">
@@ -89,14 +105,14 @@ export default function VotingPage() {
 
       <div className="w-full max-w-sm relative">
         <div className="bg-surface-card border border-border rounded-xl p-4 shadow-sm h-72 overflow-y-auto space-y-3 snap-y snap-mandatory scrollbar-hide py-8">
-          {shuffledPlayers.map(p => (
+          {shuffledPlayers.map((p) => (
             <button
               key={p.uid}
-              onClick={() => handleVote(p.uid)}
+              onClick={() => void handleVote(p.uid)}
               className={`w-full p-4 rounded-xl font-bold transition-all snap-center flex items-center justify-center ${
-                myVote === p.uid 
-                ? 'bg-destructive text-destructive-foreground scale-[1.02] shadow-md border-transparent'
-                : 'bg-input-background border-border text-foreground hover:bg-muted'
+                myVote === p.uid
+                  ? 'bg-destructive text-destructive-foreground scale-[1.02] shadow-md border-transparent'
+                  : 'bg-input-background border-border text-foreground hover:bg-muted'
               }`}
             >
               {p.nickname} {p.uid === uid && '(나)'}
@@ -117,15 +133,16 @@ export default function VotingPage() {
 
       {isHost && (
         <div className="w-full pt-4 border-t border-border mt-4">
-          <button 
-            onClick={handleEndGame}
-            className={`w-full px-6 py-4 rounded-full font-bold tracking-wide transition-all shadow-md ${
-              allVoted 
-                ? 'bg-destructive text-destructive-foreground text-lg animate-pulse hover:scale-105 active:scale-95' 
+          <button
+            onClick={() => void handleEndGame()}
+            disabled={ending}
+            className={`w-full px-6 py-4 rounded-full font-bold tracking-wide transition-all shadow-md disabled:opacity-50 ${
+              allVoted
+                ? 'bg-destructive text-destructive-foreground text-lg animate-pulse hover:scale-105 active:scale-95'
                 : 'border border-border text-text-tertiary hover:bg-muted active:scale-95 text-sm'
             }`}
           >
-            {allVoted ? '투표 집행 (결과 보기)' : '모두 스킵하고 집행'}
+            {ending ? '결과 집계 중...' : allVoted ? '투표 집행 (결과 보기)' : '모두 스킵하고 집행'}
           </button>
         </div>
       )}

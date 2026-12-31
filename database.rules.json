@@ -1,12 +1,112 @@
 {
   "rules": {
+    ".read": false,
+    ".write": false,
     "rooms": {
-      ".read": true,
-      ".write": true
+      ".read": "auth != null",
+      ".indexOn": ["createdAt"],
+      "$roomId": {
+        ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && ((!data.exists() && newData.exists() && newData.child('info/hostUid').val() == auth.uid) || (data.exists() && data.child('info/hostUid').val() == auth.uid) || (!newData.exists() && (!data.child('players').exists() || (data.child('createdAt').isNumber() && data.child('createdAt').val() < now - 604800000) || (data.child('info/createdAt').isNumber() && data.child('info/createdAt').val() < now - 604800000))))",
+        ".validate": "newData.hasChildren(['info']) && newData.child('info/hostUid').isString() && newData.child('info/phase').isString()",
+        "info": {
+          "hostUid": {
+            ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && (data.val() == auth.uid || (root.child('rooms/' + $roomId + '/players/' + auth.uid).exists() && newData.val() == auth.uid && (!root.child('rooms/' + $roomId + '/players').child(data.val()).exists() || !root.child('rooms/' + $roomId + '/presence').child(data.val()).exists())))",
+            ".validate": "newData.isString() && newData.val().length > 0"
+          }
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && (root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid || $uid == auth.uid)",
+            ".validate": "!newData.exists() || (newData.child('nickname').isString() && newData.child('nickname').val().length >= 1 && newData.child('nickname').val().length <= 30 && (newData.child('isHost').val() != true || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == $uid || !data.parent().parent().exists()))"
+          }
+        },
+        "presence": {
+          "$uid": {
+            ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && ($uid == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)",
+            ".validate": "!newData.exists() || newData.isBoolean()"
+          }
+        },
+        "publicLog": {
+          "$logId": {
+            ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && !data.exists() && (root.child('rooms/' + $roomId + '/players/' + auth.uid).exists() || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)",
+            ".validate": "newData.hasChildren(['timestamp', 'kind', 'message']) && newData.child('timestamp').isNumber() && newData.child('message').isString()"
+          }
+        },
+        "game": {
+          "readyPlayers": {
+            "$uid": {
+              ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && ($uid == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)",
+              ".validate": "!newData.exists() || newData.isBoolean()"
+            }
+          },
+          "resultReady": {
+            "$uid": {
+              ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && ($uid == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)",
+              ".validate": "!newData.exists() || newData.isBoolean()"
+            }
+          },
+          "votedPlayers": {
+            "$uid": {
+              ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && ($uid == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)",
+              ".validate": "!newData.exists() || newData.isBoolean()"
+            }
+          }
+        }
+      }
+    },
+    "roomSecrets": {
+      "$roomId": {
+        ".read": "auth != null && root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid",
+        ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && (root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid || (!newData.exists() && !root.child('rooms/' + $roomId).exists()))",
+        "hostState": {
+          ".read": "auth != null && root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid",
+          ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid"
+        },
+        "playerRoles": {
+          "$uid": {
+            ".read": "auth != null && ($uid == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)",
+            ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid"
+          }
+        },
+        "playerResults": {
+          "$uid": {
+            ".read": "auth != null && ($uid == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)",
+            ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid"
+          }
+        },
+        "playerActions": {
+          "$uid": {
+            ".read": "auth != null && ($uid == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)",
+            ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && ($uid == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)"
+          }
+        },
+        "doppelgangerRequests": {
+          "$uid": {
+            ".read": "auth != null && ($uid == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)",
+            ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && (root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid || ($uid == auth.uid && !data.exists() && newData.exists()))"
+          }
+        },
+        "loneWolfChoices": {
+          "$uid": {
+            ".read": "auth != null && ($uid == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)",
+            ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && (root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid || ($uid == auth.uid && !data.exists() && newData.isNumber() && newData.val() >= 0 && newData.val() <= 2))"
+          }
+        },
+        "votes": {
+          "$uid": {
+            ".read": "auth != null && ($uid == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)",
+            ".write": "auth != null && $roomId.matches(/^[0-9]{6}$/) && ($uid == auth.uid || root.child('rooms/' + $roomId + '/info/hostUid').val() == auth.uid)"
+          }
+        }
+      }
     },
     "history": {
-      ".read": true,
-      ".write": true
+      ".read": "auth != null",
+      ".indexOn": ["timestamp"],
+      "$recordId": {
+        ".write": "auth != null && !data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['roomId', 'timestamp', 'players']) && newData.child('roomId').isString() && newData.child('timestamp').isNumber()"
+      }
     }
   }
 }
